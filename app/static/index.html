@@ -1,0 +1,933 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pute Signal Scope — Analisis Peluang LONG/SHORT Multi-Koin</title>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg: #0a0b0e;
+      --bg-elev: #131519;
+      --bg-emphasis: #1a1d22;
+      --card: #131519;
+      --text: #e4e7ed;
+      --text-muted: #787c88;
+      --text-dim: #5a5e66;
+      --accent: #4f8bff;
+      --green: #4ade80;
+      --green-bg: rgba(74, 222, 128, 0.12);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.12);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 37, 0.12);
+      --border: #1e2128;
+      --border-focus: #4f8bff;
+      --long: #4f8bff;
+      --short: #fb7185;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      overflow-x: hidden;
+      font-size: 14px;
+      font-weight: 400;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--text-dim); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* ===== HEADER ===== */
+    header {
+      padding: 12px 24px;
+      background: linear-gradient(180deg, #131519 0%, #0d0f12 100%);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(10px);
+    }
+    .hdr-top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .hdr-left h1 { font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; }
+    .hdr-left h1 .dot { color: var(--accent); }
+    .hdr-left .sub { color: var(--text-muted); font-size: 0.78rem; margin-top: 2px; font-weight: 400; }
+
+    /* ===== PRICE TICKER ===== */
+    .ticker { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; font-size: 0.8rem; }
+    .price-main { display: flex; align-items: baseline; gap: 8px; }
+    .price-main .price { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .price-main .change { font-size: 0.85rem; font-weight: 600; }
+    .ticker-item { display: flex; flex-direction: column; gap: 2px; }
+    .ticker-item .lbl { color: var(--text-muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    .ticker-item .val { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .price-up { color: var(--green); }
+    .price-down { color: var(--red); }
+
+    .feed-status { display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-muted); }
+    .feed-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .feed-ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .feed-warn { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .feed-bad { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .feed-off { background: var(--text-dim); }
+
+    .kill-banner {
+      margin-top: 8px; padding: 6px 12px; border-radius: 6px;
+      background: rgba(248, 113, 113, 0.1); border: 1px solid var(--red);
+      color: var(--red); font-size: 0.8rem; font-weight: 600; display: none;
+    }
+    .kill-banner.show { display: block; }
+
+    /* ===== MAIN ===== */
+    main { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+    /* ===== SUMMARY GRID ===== */
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+    .card h3 { color: var(--text-muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; font-weight: 600; }
+    .card .val { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .card .sub2 { color: var(--text-muted); font-size: 0.75rem; margin-top: 2px; }
+    .card.pnl .val.pos { color: var(--green); }
+    .card.pnl .val.neg { color: var(--red); }
+
+    /* ===== CHART ===== */
+    .chart-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 16px; }
+    #price-chart { height: 320px; }
+    .chart-toolbar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .chart-toolbar .lbl { color: var(--text-muted); font-size: 0.72rem; }
+    .chart-toolbar .active-btn { background: var(--accent); color: var(--bg); }
+
+    /* ===== TOOLS ===== */
+    .tools { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+    .filter-group { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .tools select, .tools input {
+      background: var(--bg-emphasis); border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 12px; color: var(--text); font-size: 0.82rem; outline: none; transition: border-color .2s;
+    }
+    .tools select:focus, .tools input:focus { border-color: var(--border-focus); }
+    .btn {
+      background: var(--bg-emphasis); border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px 16px; color: var(--text); font-size: 0.82rem; cursor: pointer;
+      transition: all .2s; font-weight: 500;
+    }
+    .btn:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    .btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--accent); color: var(--bg); }
+    .btn:disabled { opacity: 0.6; cursor: default; }
+
+    /* ===== TABLE ===== */
+    .table-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    th {
+      color: var(--text-muted); font-weight: 600; text-transform: uppercase;
+      font-size: 0.68rem; letter-spacing: 0.03em; position: sticky; top: 0;
+      background: var(--card); z-index: 5; white-space: nowrap;
+    }
+    tr:hover td { background: var(--bg-emphasis); }
+    .row-long td:first-child { border-left: 2px solid var(--green); }
+    .row-short td:first-child { border-left: 2px solid var(--red); }
+
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; font-size: 0.72rem; font-weight: 600; }
+    .badge-long { background: var(--green-bg); color: var(--green); }
+    .badge-short { background: var(--red-bg); color: var(--short); }
+    .badge-neutral { background: var(--amber-bg); color: var(--amber); }
+    .badge-no_signal { background: rgba(120, 124, 136, 0.15); color: var(--text-muted); }
+    .badge-active { background: var(--green-bg); color: var(--green); }
+    .badge-expired { background: rgba(120, 124, 136, 0.15); color: var(--text-muted); }
+    .badge-insufficient { background: var(--amber-bg); color: var(--amber); }
+    .badge-error { background: var(--red-bg); color: var(--red); }
+    .badge-validated { background: var(--green-bg); color: var(--green); }
+    .badge-experimental { background: var(--amber-bg); color: var(--amber); }
+    .badge-pending { background: rgba(120, 124, 136, 0.15); color: var(--text-muted); }
+
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 4px; }
+    .dot-ok { background: var(--green); }
+    .dot-warn { background: var(--amber); }
+    .dot-bad { background: var(--red); }
+    .dot-unknown { background: var(--text-dim); }
+
+    .actions-cell { display: flex; gap: 4px; }
+    .btn-ico {
+      background: var(--bg-emphasis); border: 1px solid var(--border); border-radius: 4px;
+      padding: 3px 10px; color: var(--text); cursor: pointer; font-size: 0.75rem; transition: all .2s;
+    }
+    .btn-ico:hover { background: var(--accent); color: var(--bg); }
+
+    /* ===== MODAL ===== */
+    .modal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); z-index: 100; overflow-y: auto; }
+    .modal.show { display: block; }
+    .modal-content { background: var(--card); margin: 30px auto; max-width: 1000px; border-radius: 10px; border: 1px solid var(--border); }
+    .modal-header { padding: 14px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+    .modal-header h2 { font-size: 1.05rem; font-weight: 600; }
+    .modal-header .sub { color: var(--text-muted); font-size: 0.8rem; }
+    .modal-close {
+      background: none; border: none; color: var(--text-muted); font-size: 1.6rem; cursor: pointer;
+      padding: 4px 8px; border-radius: 4px; transition: all .2s;
+    }
+    .modal-close:hover { color: var(--text); background: var(--bg-emphasis); }
+    .modal-body { padding: 20px 24px; }
+    #detail-chart { height: 300px; margin: 12px 0; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .detail-item { background: var(--bg-emphasis); padding: 10px; border-radius: 6px; border: 1px solid var(--border); }
+    .detail-item .lbl { color: var(--text-muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: .03em; }
+    .detail-item .val { font-size: 0.85rem; font-weight: 500; margin-top: 2px; }
+    ul { list-style: none; padding: 0; }
+    ul li { padding: 4px 0; font-size: 0.82rem; display: flex; align-items: center; gap: 4px; }
+    ul li.pos { color: var(--green); }
+    ul li.neg { color: var(--red); }
+
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px; background: var(--card);
+      border: 1px solid var(--border); border-left: 3px solid var(--amber);
+      padding: 12px 20px; border-radius: 6px; font-size: 0.82rem; opacity: 0;
+      transition: opacity .3s; pointer-events: none; z-index: 200;
+    }
+    .toast.show { opacity: 1; }
+
+    /* ===== FOOTER ===== */
+    .footer { color: var(--text-muted); font-size: 0.72rem; margin-top: 20px; text-align: center; padding: 12px; }
+    .footer strong { color: var(--text-dim); }
+    .tag { display: inline-block; background: var(--bg-emphasis); border: 1px solid var(--border); border-radius: 4px; padding: 0 6px; font-size: 0.68rem; color: var(--text-muted); margin-left: 4px; }
+    @media (max-width: 768px) {
+      .detail-grid { grid-template-columns: 1fr; }
+      header { padding: 12px 16px; }
+      main { padding: 12px; }
+      .ticker { justify-content: center; }
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="hdr-top">
+    <div class="hdr-left">
+      <h1><span class="dot">●</span>Pute Signal Scope</h1>
+      <div class="sub">Analisis peluang LONG/SHORT multi koin</div>
+    </div>
+    <div class="ticker" id="ticker">
+      <div class="price-main">
+        <span class="price" id="price">―</span>
+        <span class="change" id="price-change">―</span>
+      </div>
+      <div class="ticker-item"><span class="lbl">24h High</span><span class="val" id="day-high">―</span></div>
+      <div class="ticker-item"><span class="lbl">24h Low</span><span class="val" id="day-low">―</span></div>
+      <div class="ticker-item"><span class="lbl">24h Volume</span><span class="val" id="day-volume">―</span></div>
+      <div class="feed-status">
+        <span class="feed-dot feed-off" id="feed-dot"></span><span id="feed-text">memverifikasi data…</span>
+      </div>
+    </div>
+  </div>
+  <div class="kill-banner" id="kill-banner">
+    KILL SWITCH AKTIF — <span id="kill-reason"></span>
+  </div>
+</header>
+
+<main>
+  <div class="grid" id="summary-grid">
+    <div class="card"><h3>Pasangan Aktif</h3><div class="val" id="n-coins">―</div></div>
+    <div class="card"><h3>Sinyal Aktif</h3><div class="val" id="n-active">―</div><div class="sub2" id="n-total"></div></div>
+    <div class="card pnl"><h3>Daily PnL</h3><div class="val" id="daily-pnl">―</div></div>
+    <div class="card"><h3>TERAKHIR SCAN</h3><div class="val" id="last-update">―</div><div class="sub2" id="feed-age">feed ―</div></div>
+  </div>
+
+  <div class="chart-wrap">
+    <div class="chart-toolbar">
+      <span class="lbl">BTCUSDT Candlestick</span>
+      <div style="margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;">
+        <button class="btn btn-ghost active" id="btn-1m" onclick="setChartInterval('1m')">1m</button>
+        <button class="btn btn-ghost" id="btn-5m" onclick="setChartInterval('5m')">5m</button>
+        <button class="btn btn-ghost" id="btn-15m" onclick="setChartInterval('15m')">15m</button>
+        <button class="btn btn-ghost" id="btn-1h" onclick="setChartInterval('1h')">1h</button>
+      </div>
+    </div>
+    <div id="price-chart"></div>
+  </div>
+
+  <div class="tools">
+    <div class="filter-group">
+      <input type="text" id="f-symbol" placeholder="filter koin (mis. BTCUSDT)">
+      <select id="f-side"><option value="">ARAH (SEMUA)</option><option value="LONG">LONG</option><option value="SHORT">SHORT</option><option value="NEUTRAL">NETRAL</option><option value="NO_SIGNAL">TIDAK ADA SINYAL</option></select>
+      <select id="f-horizon"><option value="">HORIZON (SEMUA)</option></select>
+      <select id="f-model-status"><option value="">MODEL (SEMUA)</option><option value="validated">Tervalidasi</option><option value="experimental">Eksperimental</option><option value="insufficient_data">Data Kurang</option></select>
+      <select id="f-status"><option value="">STATUS (SEMUA)</option><option value="active">Aktif</option><option value="expired">Kadaluarsa</option><option value="insufficient_data">Data Kurang</option></select>
+    </div>
+    <button class="btn" id="btn-refresh" onclick="refresh()">Refresh Manual</button>
+    <button class="btn btn-ghost" id="btn-model-cmp" onclick="showModelComparison()">Bandingkan Model</button>
+  </div>
+
+  <div class="table-wrap">
+  <table id="opp-table">
+    <thead>
+      <tr>
+        <th>KOIN</th><th>ARAH</th><th>HORIZON</th><th>ENTRY ZONE</th>
+        <th>PROB LONG</th><th>PROB SHORT</th>
+        <th>TP1</th><th>TP2</th><th>TP3</th><th>TP4</th>
+        <th>STOP LOSS</th><th>RR</th><th>EXPIRE</th><th>STATUS</th>
+        <th>MODEL</th><th>DATA / LIQ</th><th>AKSI</th>
+      </tr>
+    </thead>
+    <tbody id="opp-body"><tr><td colspan="15" style="text-align:center;padding:40px;color:var(--text-muted);">Memuat…</td></tr></tbody>
+  </table>
+  </div>
+
+  <div class="footer">
+    <div>Aplikasi ini adalah <strong>analisis dan pemantauan</strong>, Semua sinyal bersifat informatif.
+    Data dari <strong>Binance</strong> (REST klines + trade WebSocket). <span class="tag">2026</span></div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<!-- Modal detail -->
+<div class="modal" id="detail-modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div>
+        <h2 id="modal-title">Detail Sinyal <span id="modal-id" class="tag"></span></h2>
+        <div class="sub" id="modal-sub">—</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div id="detail-chart"></div>
+<div class="detail-grid"> 
+        <div class="detail-item"><div class="lbl">Arah</div><div class="val" id="d-side"></div></div>
+        <div class="detail-item"><div class="lbl">Horizon</div><div class="val" id="d-horizon"></div></div>
+        <div class="detail-item"><div class="lbl">Pattern</div><div class="val" id="d-pattern"></div></div>
+        <div class="detail-item"><div class="lbl">Risk/Reward</div><div class="val" id="d-rr"></div></div>
+        <div class="detail-item"><div class="lbl">Entry Method</div><div class="val" id="d-entry-method"></div></div>
+        <div class="detail-item"><div class="lbl">Stop Method</div><div class="val" id="d-stop-method"></div></div>
+        <div class="detail-item"><div class="lbl">TP Method</div><div class="val" id="d-tp-method"></div></div>
+        <div class="detail-item"><div class="lbl">Kualitas Data</div><div class="val" id="d-quality"></div></div>
+        <div class="detail-item"><div class="lbl">Model Status</div><div class="val" id="d-model-status"></div></div>
+        <div class="detail-item"><div class="lbl">Confidence</div><div class="val" id="d-confidence"></div></div>
+      </div>
+      <div style="margin:14px 0;"><div class="lbl">Entry Zone</div><div class="val" id="d-entry-zone" style="font-size:1rem;"></div></div>
+      <div style="margin:14px 0;"><div class="lbl">Take Profit 1-4</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="d-tps"></div>
+      </div>
+      <div style="margin:14px 0;"><div class="lbl">Stop Loss</div><div class="val" id="d-sl"></div></div>
+      <div style="margin:14px 0;"><div class="lbl">Probabilitas Estimasi</div><div class="val" id="d-prob"></div></div>
+      <div style="margin:14px 0;"><div class="lbl">Trend Line</div><div class="val" id="d-trend"></div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;">
+        <div><div class="lbl">Faktor Pendukung</div><ul id="d-supporting"></ul></div>
+        <div><div class="lbl">Faktor Penentang</div><ul id="d-conflicting"></ul></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal model comparison -->
+<div class="modal" id="model-cmp-modal">
+  <div class="modal-content" style="max-width: 1200px;">
+    <div class="modal-header">
+      <div>
+        <h2>Perbandingan Model & Strategi</h2>
+        <div class="sub" id="model-cmp-sub">Evaluasi walk-forward per horizon</div>
+      </div>
+      <button class="modal-close" onclick="closeModelComparison()">&times;</button>
+    </div>
+    <div class="modal-body" id="model-cmp-body">
+      <div style="text-align:center;padding:40px;color:var(--text-muted);">Memuat perbandingan model…</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const HORIZONS = ["5m", "15m", "1h", "4h"];
+const API = "/api";
+const _C = { green: "#4ade80", red: "#f87171", border: "#1e2128", text: "#e4e7ed", amber: "#fbbf24" };
+
+let currentOpps = [];
+let currentDetail = null;
+let mainChart = null, mainSeries = null, mainPriceLine = null;
+let detailChart = null, detailSeries = null, detailPriceLines = [];
+let currentChartInterval = "1m";
+
+/* ================= FORMATTING ================= */
+function fmt(n, d = 2) { if (n == null) return "—"; return Number(n).toFixed(d); }
+function fmtPrice(n) {
+  if (n == null) return "—";
+  const v = Number(n);
+  if (Math.abs(v) >= 1000) return v.toLocaleString("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  if (Math.abs(v) >= 1) return v.toLocaleString("id-ID", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return v.toLocaleString("id-ID", { minimumFractionDigits: 4, maximumFractionDigits: 8 });
+}
+function pct(n) { if (n == null) return "—"; return (n * 100).toFixed(1) + "%"; }
+function fmtVol(n) {
+  if (n == null) return "—";
+  n = Number(n);
+  if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(2) + "B";
+  if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + "M";
+  if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(2) + "K";
+  return n.toFixed(2);
+}
+function timeStr(ms) {
+  if (!ms) return "—";
+  const d = new Date(ms);
+  return d.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+}
+function fmtDate(ms) {
+  if (!ms) return "—";
+  const d = new Date(ms);
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+}
+
+/* ================= BADGES ================= */
+function sideBadge(s) {
+  const cls = s === "LONG" ? "badge-long" : s === "SHORT" ? "badge-short" : s === "NEUTRAL" ? "badge-neutral" : "badge-no_signal";
+  const icon = s === "LONG" ? "▲ LONG" : s === "SHORT" ? "▼ SHORT" : s === "NEUTRAL" ? "● NETRAL" : "— NO SIGNAL";
+  return `<span class="badge ${cls}">${icon}</span>`;
+}
+function statusBadge(st) {
+  let cls = "", txt = st;
+  if (st === "active") { cls = "badge-active"; txt = "Aktif"; }
+  else if (st === "expired") { cls = "badge-expired"; txt = "Kadaluarsa"; }
+  else if (st === "insufficient_data" || st === "error") { cls = "badge-error"; txt = "Error"; }
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+function modelStatusBadge(ms) {
+  let cls = "", txt = ms;
+  if (ms === "validated") { cls = "badge-validated"; txt = "Tervalidasi"; }
+  else if (ms === "experimental") { cls = "badge-experimental"; txt = "Eksperimental"; }
+  else if (ms === "insufficient_data") { cls = "badge-insufficient"; txt = "Data Kurang"; }
+  else if (ms === "pending") { cls = "badge-pending"; txt = "Tertunda"; }
+  else { cls = "badge-pending"; txt = ms; }
+  return `<span class="badge ${cls}">${txt}</span>`;
+}
+function qualityDot(dq) {
+  let cls = "dot-unknown", t = "?";
+  if (dq === "ok") { cls = "dot-ok"; t = "OK"; }
+  else if (dq === "gap") { cls = "dot-bad"; t = "GAP"; }
+  else if (dq === "insufficient_data") { cls = "dot-warn"; t = "KURANG"; }
+  else if (dq === "error") { cls = "dot-bad"; t = "ERR"; }
+  return `<span class="status-dot ${cls}"></span>${t}`;
+}
+
+/* ================= API ================= */
+async function fetchAPI(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(r.status + " " + r.statusText);
+  return r.json();
+}
+
+/* ================= SSE REAL-TIME ================= */
+let evtSource = null;
+function initSSE() {
+  if (evtSource) evtSource.close();
+  evtSource = new EventSource(API + "/stream");
+  evtSource.onmessage = (event) => {
+    try {
+      const d = JSON.parse(event.data);
+      if (d.error) return;
+      updateRTStatus(d);
+    } catch (e) { /* ignore parse error */ }
+  };
+  evtSource.onerror = () => {
+    document.getElementById("feed-dot").className = "feed-dot feed-bad";
+    document.getElementById("feed-text").textContent = "koneksi SSE terputus, mencoba…";
+  };
+}
+
+function updateRTStatus(d) {
+  /* price ticker */
+  if (d.last_price != null) {
+    const p = document.getElementById("price");
+    p.textContent = fmtPrice(d.last_price);
+  }
+  /* feed status */
+  const dot = document.getElementById("feed-dot");
+  const ft = document.getElementById("feed-text");
+  if (d.feed_age_sec == null) {
+    dot.className = "feed-dot feed-off";
+    ft.textContent = "feed: tidak ada data";
+  } else if (d.feed_age_sec < 30) {
+    dot.className = "feed-dot feed-ok";
+    ft.textContent = `feed sehat (${d.feed_age_sec.toFixed(1)}s)`;
+  } else if (d.feed_age_sec < 120) {
+    dot.className = "feed-dot feed-warn";
+    ft.textContent = `feed mengerdil (${d.feed_age_sec.toFixed(0)}s)`;
+  } else {
+    dot.className = "feed-dot feed-bad";
+    ft.textContent = `feed tersendat (${d.feed_age_sec.toFixed(0)}s)`;
+  }
+  /* summary cards */
+  document.getElementById("n-coins").textContent = d.universe_count > 0 ? d.universe_count : "—";
+  const nActive = document.getElementById("n-active");
+  if (nActive) {
+    nActive.textContent = d.opportunities_count != null ? d.opportunities_count : "—";
+    nActive.nextElementSibling.textContent = (d.opportunities_count != null ? d.opportunities_count + " sinyal aktif" : "—");
+  }
+  document.getElementById("last-update").textContent = d.last_scan_ms ? timeStr(d.last_scan_ms) : "—";
+  document.getElementById("feed-age").textContent = d.feed_age_sec != null ? "feed " + d.feed_age_sec.toFixed(1) + "s" : "feed —";
+  /* daily PnL */
+  const pnl = document.getElementById("daily-pnl");
+  if (pnl) {
+    const v = d.daily_pnl;
+    if (v != null) {
+      pnl.textContent = (v >= 0 ? "+" : "") + fmt(v, 2);
+      pnl.className = "val " + (v >= 0 ? "pos" : "neg");
+    } else {
+      pnl.textContent = "―";
+      pnl.className = "val";
+    }
+  }
+  /* kill switch */
+  const kb = document.getElementById("kill-banner");
+  if (d.kill_switch) { kb.classList.add("show"); document.getElementById("kill-reason").textContent = d.kill_reason || "unknown"; }
+  else kb.classList.remove("show");
+}
+
+/* ================= TICKER ================= */
+async function loadTicker() {
+  try {
+    const t = await fetchAPI("/ticker?symbol=BTCUSDT");
+    const ch = parseFloat(t.priceChangePercent);
+    const chEl = document.getElementById("price-change");
+    chEl.textContent = (ch >= 0 ? "+ " : "- ") + Math.abs(ch).toFixed(2) + "%";
+    chEl.className = "change " + (ch >= 0 ? "price-up" : "price-down");
+    document.getElementById("day-high").textContent = fmtPrice(parseFloat(t.highPrice));
+    document.getElementById("day-low").textContent = fmtPrice(parseFloat(t.lowPrice));
+    document.getElementById("day-volume").textContent = fmtVol(parseFloat(t.volume));
+  } catch (e) { /* ignore */ }
+}
+
+/* ================= CHART ================= */
+function initChart() {
+  if (mainChart) mainChart.remove();
+  const container = document.getElementById("price-chart");
+  if (!container) return;
+  mainChart = LightweightCharts.createChart(container, {
+    layout: { background: { type: "solid", color: "transparent" }, textColor: _C.text, fontSize: 11 },
+    grid: { vertLines: { color: _C.border, style: 0 }, horzLines: { color: _C.border, style: 0 } },
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.1, bottom: 0.2 } },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+    crosshair: { mode: 1 },
+    rightToolbar: { isDisabled: true },
+  });
+  mainChart.timeScale().fitContent();
+}
+
+function setChartInterval(iv) {
+  console.log("setChartInterval called with", iv);
+  currentChartInterval = iv;
+  const btns = ["1m", "5m", "15m", "1h"];
+  btns.forEach(b => {
+    const btn = document.getElementById("btn-" + b);
+    if (btn) btn.classList.toggle("active", b === iv);
+  });
+  loadChart();
+}
+
+function loadChartForSymbol(symbol) {
+  console.log("loadChartForSymbol called with", symbol);
+  document.getElementById("f-symbol").value = symbol;
+  applyFilters();
+  loadChart();
+}
+
+function getCurrentChartSymbol() {
+  const filterSymbol = document.getElementById("f-symbol").value.trim().toUpperCase();
+  if (filterSymbol) return filterSymbol;
+  // Default to first visible opportunity's symbol or BTCUSDT
+  const filtered = currentOpps.filter(o => o.status === "active");
+  return filtered.length > 0 ? filtered[0].symbol : "BTCUSDT";
+}
+
+async function loadChart() {
+  if (!mainChart) initChart();
+  if (!mainChart) {
+    console.error("Chart not initialized");
+    return;
+  }
+  try {
+    const symbol = getCurrentChartSymbol();
+    console.log("Loading chart for", symbol, currentChartInterval);
+    const cs = await fetchAPI("/candles?symbol=" + symbol + "&interval=" + currentChartInterval + "&limit=200");
+    console.log("Received", cs.length, "candles");
+    if (!cs.length) return;
+    if (mainSeries) {
+      mainChart.removeSeries(mainSeries);
+      mainSeries = null;
+    }
+    if (mainPriceLine) {
+      mainPriceLine = null;
+    }
+    mainSeries = mainChart.addCandlestickSeries({
+      upColor: _C.green, downColor: _C.red,
+      borderDownColor: _C.red, borderUpColor: _C.green,
+      wickDownColor: _C.red, wickUpColor: _C.green,
+    });
+    const chartData = cs.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }));
+    mainSeries.setData(chartData);
+    mainChart.timeScale().fitContent();
+    // Update chart title
+    const titleEl = document.querySelector(".chart-toolbar .lbl");
+    if (titleEl) titleEl.textContent = symbol + " " + currentChartInterval + " Candlestick";
+  } catch (e) { console.error("Chart load error:", e); }
+}
+
+function updateLivePrice(price) {
+  if (!mainSeries) return;
+  if (mainPriceLine) mainSeries.removePriceLine(mainPriceLine);
+  if (price != null) {
+    mainPriceLine = mainSeries.createPriceLine({
+      price: price, title: "Live", color: _C.amber,
+      lineWidth: 1, lineStyle: 1, axisLabelVisible: true, lastValueVisible: true,
+    });
+  }
+}
+
+/* ================= OPPORTUNITIES ================= */
+function renderOpportunities(opps) {
+  const tb = document.getElementById("opp-body");
+  if (!opps.length) {
+    tb.innerHTML = `<tr><td colspan="17" style="text-align:center;padding:40px;color:var(--text-muted);">Tidak ada peluang aktif pada filter ini</td></tr>`;
+    return;
+  }
+  tb.innerHTML = opps.map(o => {
+    const probLong = o.prob_long_calibrated != null ? pct(o.prob_long_calibrated) : (o.prob_estimate != null ? pct(o.prob_estimate) : "—");
+    const probShort = o.prob_short_calibrated != null ? pct(o.prob_short_calibrated) : "—";
+    const expire = fmtDate(o.expires_at);
+    const entryZone = o.entry_zone ? fmtPrice(o.entry_zone[0]) + " – " + fmtPrice(o.entry_zone[1]) : "—";
+    const now = Date.now();
+    let statusNote = "";
+    if (!o.prob_estimate && !o.prob_long_calibrated) statusNote = ' <span class="tag">belum tervalidasi</span>';
+    const rowClass = o.side === "LONG" ? "row-long" : o.side === "SHORT" ? "row-short" : "";
+    const modelStatus = o.model_status || "unknown";
+    return `<tr class="${rowClass}" onclick="loadChartForSymbol('${o.symbol}')" style="cursor: pointer;">
+      <td><strong>${o.symbol}</strong></td>
+      <td>${sideBadge(o.side)}</td>
+      <td>${o.horizon}</td>
+      <td>${entryZone}</td>
+      <td>${probLong}</td>
+      <td>${probShort}</td>
+      <td>${fmtPrice(o.tp1)}</td>
+      <td>${fmtPrice(o.tp2)}</td>
+      <td>${fmtPrice(o.tp3)}</td>
+      <td>${fmtPrice(o.tp4)}</td>
+      <td>${fmtPrice(o.stop_loss)}</td>
+      <td>${fmt(o.risk_reward, 2)}</td>
+      <td style="color:${now > o.expires_at ? 'var(--text-muted)':'var(--green)'}">${expire}</td>
+      <td>${statusBadge(o.status)}</td>
+      <td>${modelStatusBadge(modelStatus)} ${o.model_version ? `<span class="tag">${o.model_version}</span>` : ""}</td>
+      <td>${qualityDot(o.data_quality)} ${o.liquidity || "?"}</td>
+      <td class="actions-cell"><button class="btn-ico" onclick="event.stopPropagation(); viewDetail('${o.signal_id}')">Detail</button></td>
+    </tr>`;
+  }).join("");
+}
+
+function applyFilters() {
+  const sym = document.getElementById("f-symbol").value.trim().toUpperCase();
+  const side = document.getElementById("f-side").value;
+  const horizon = document.getElementById("f-horizon").value;
+  const modelStatus = document.getElementById("f-model-status").value;
+  const status = document.getElementById("f-status").value;
+  const filtered = currentOpps.filter(o => {
+    if (sym && !o.symbol.includes(sym)) return false;
+    if (side && o.side !== side) return false;
+    if (horizon && o.horizon !== horizon) return false;
+    if (modelStatus && o.model_status !== modelStatus) return false;
+    if (status && o.status !== status) return false;
+    return true;
+  });
+  renderOpportunities(filtered);
+}
+
+function setupHorizonFilter() {
+  const sel = document.getElementById("f-horizon");
+  HORIZONS.forEach(h => {
+    const opt = document.createElement("option");
+    opt.value = h;
+    opt.textContent = h.toUpperCase();
+    sel.appendChild(opt);
+  });
+}
+
+function setupFilters() {
+  document.getElementById("f-symbol").addEventListener("input", applyFilters);
+  document.getElementById("f-side").addEventListener("change", applyFilters);
+  document.getElementById("f-horizon").addEventListener("change", applyFilters);
+  document.getElementById("f-model-status").addEventListener("change", applyFilters);
+  document.getElementById("f-status").addEventListener("change", applyFilters);
+}
+
+/* ================= REFRESH ================= */
+async function refresh() {
+  const btn = document.getElementById("btn-refresh");
+  const old = btn.textContent;
+  btn.textContent = "Memindai…";
+  btn.disabled = true;
+  try {
+    const r = await fetch(API + "/opportunities/refresh", { method: "POST" });
+    const data = await r.json();
+    if (data.status === "ok") showToast("Refresh selesai: " + data.opportunities + " sinyal.");
+    else showToast("Refresh gagal: " + (data.message || "unknown"));
+    setTimeout(loadOpportunities, 2000);
+  } catch (e) {
+    showToast("Refresh gagal: " + e.message);
+  } finally {
+    btn.textContent = old;
+    btn.disabled = false;
+  }
+}
+
+/* ================= LOAD OPPORTUNITIES ================= */
+async function loadOpportunities() {
+  try {
+    const opps = await fetchAPI("/opportunities?limit=200");
+    currentOpps = opps;
+    applyFilters();
+  } catch (e) { /* ignore */ }
+}
+
+/* ================= MODAL DETAIL ================= */
+function viewDetail(id) {
+  const opp = currentOpps.find(o => o.signal_id === id);
+  if (!opp) return;
+  currentDetail = opp;
+
+  document.getElementById("modal-title").textContent = `${opp.symbol} ${opp.side} ${opp.horizon}`;
+  document.getElementById("modal-id").textContent = opp.signal_id;
+  document.getElementById("modal-sub").innerHTML = qualityDot(opp.data_quality) + " " + (opp.liquidity || "—");
+
+  document.getElementById("d-side").innerHTML = sideBadge(opp.side);
+  document.getElementById("d-horizon").textContent = opp.horizon;
+  document.getElementById("d-pattern").textContent = opp.pattern + " (v" + opp.version + ")";
+  document.getElementById("d-rr").textContent = fmt(opp.risk_reward, 2) + ":1";
+  document.getElementById("d-entry-method").textContent = opp.entry_zone_method || "—";
+  document.getElementById("d-stop-method").textContent = opp.stop_method || "—";
+  document.getElementById("d-tp-method").textContent = opp.tp_method || "—";
+
+  const entryEl = document.getElementById("d-entry-zone");
+  entryEl.textContent = opp.entry_zone ? fmtPrice(opp.entry_zone[0]) + " – " + fmtPrice(opp.entry_zone[1]) : "—";
+  document.getElementById("d-sl").textContent = fmtPrice(opp.stop_loss);
+  const tps = [opp.tp1, opp.tp2, opp.tp3, opp.tp4];
+  document.getElementById("d-tps").innerHTML = tps.map((tp, i) =>
+    `<div class="detail-item"><div class="lbl">TP${i + 1}</div><div class="val">${fmtPrice(tp)}</div></div>`).join("");
+
+  // ML Probabilities
+  const probEl = document.getElementById("d-prob");
+  const probLong = opp.prob_long_calibrated != null ? opp.prob_long_calibrated : opp.prob_estimate;
+  const probShort = opp.prob_short_calibrated != null ? opp.prob_short_calibrated : null;
+  if (probLong != null || probShort != null) {
+    let html = "";
+    if (probLong != null) {
+      let ci = "";
+      if (opp.prob_ci) ci = ` (CI ${pct(opp.prob_ci[0])}–${pct(opp.prob_ci[1])})`;
+      html += `<div><span class="badge badge-long">▲ LONG ${pct(probLong)}</span>${ci}</div>`;
+    }
+    if (probShort != null) {
+      html += `<div><span class="badge badge-short">▼ SHORT ${pct(probShort)}</span></div>`;
+    }
+    if (opp.prob_definition) {
+      html += `<div style="margin-top:8px;font-size:0.75rem;color:var(--text-muted);">${opp.prob_definition}</div>`;
+    }
+    probEl.innerHTML = html;
+  } else {
+    probEl.innerHTML = `<span class="badge badge-insufficient">belum tervalidasi</span>`;
+  }
+
+  // Model status and confidence
+  const modelStatus = opp.model_status || "unknown";
+  document.getElementById("d-model-status").innerHTML = modelStatusBadge(modelStatus) + (opp.model_version ? ` <span class="tag">${opp.model_version}</span>` : "");
+  document.getElementById("d-confidence").textContent = opp.confidence != null ? fmt(opp.confidence * 100, 1) + "%" : "—";
+
+  const tl = opp.trend_line;
+  if (tl && tl.value != null) {
+    document.getElementById("d-trend").innerHTML =
+      `${tl.type || "trend"} ${fmtPrice(tl.value)} | invalid: ${tl.invalidation_rule || "—"}`;
+  } else {
+    document.getElementById("d-trend").textContent = "—";
+  }
+
+  const sup = document.getElementById("d-supporting");
+  sup.innerHTML = (opp.supporting || []).length ? opp.supporting.map(s => `<li class="pos">✓ ${s}</li>`).join("") : "<li style='color:var(--text-muted)'>Tidak ada</li>";
+  const conf = document.getElementById("d-conflicting");
+  conf.innerHTML = (opp.conflicting || []).length ? opp.conflicting.map(s => `<li class="neg">✗ ${s}</li>`).join("") : "<li style='color:var(--text-muted)'>Tidak ada</li>";
+
+  renderDetailChart(opp.symbol, opp.horizon, opp);
+  document.getElementById("detail-modal").classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+
+function closeModal() {
+  document.getElementById("detail-modal").classList.remove("show");
+  currentDetail = null;
+  document.body.style.overflow = "";
+  if (detailChart) { detailChart.remove(); detailChart = null; }
+}
+
+async function renderDetailChart(symbol, interval, opp) {
+  const container = document.getElementById("detail-chart");
+  container.innerHTML = "";
+  detailChart = LightweightCharts.createChart(container, {
+    layout: { background: { type: "solid", color: "transparent" }, textColor: _C.text, fontSize: 11 },
+    grid: { vertLines: { color: _C.border, style: 0 }, horzLines: { color: _C.border, style: 0 } },
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.15, bottom: 0.25 } },
+    timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false },
+    crosshair: { mode: 1 },
+  });
+  detailSeries = detailChart.addCandlestickSeries({
+    upColor: _C.green, downColor: _C.red,
+    borderDownColor: _C.red, borderUpColor: _C.green,
+    wickDownColor: _C.red, wickUpColor: _C.green,
+  });
+
+  try {
+    const cs = await fetchAPI(`/candles?symbol=${symbol}&interval=${interval}&limit=100`);
+    if (!cs.length) return;
+    detailSeries.setData(cs.map(c => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close })));
+    detailChart.timeScale().fitContent();
+
+    /* price level lines */
+    detailPriceLines = [];
+    const levels = [
+      { price: opp.entry_zone[0], title: "Entry Low", color: _C.amber },
+      { price: opp.entry_zone[1], title: "Entry High", color: _C.amber },
+      { price: opp.tp1, title: "TP1", color: _C.green },
+      { price: opp.tp2, title: "TP2", color: _C.green },
+      { price: opp.tp3, title: "TP3", color: _C.green },
+      { price: opp.tp4, title: "TP4", color: _C.green },
+      { price: opp.stop_loss, title: "SL", color: _C.red },
+    ];
+    levels.forEach(lv => {
+      if (lv.price != null) {
+        detailPriceLines.push(detailSeries.createPriceLine({
+          price: lv.price, title: lv.title, color: lv.color,
+          lineWidth: 1, lineStyle: 1, axisLabelVisible: true, lastValueVisible: false,
+        }));
+      }
+    });
+  } catch (e) { /* ignore */ }
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+/* ================= MODEL COMPARISON ================= */
+async function showModelComparison() {
+  const modal = document.getElementById("model-cmp-modal");
+  const body = document.getElementById("model-cmp-body");
+  modal.classList.add("show");
+  document.body.style.overflow = "hidden";
+  body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">Memuat perbandingan model…</div>';
+  
+  try {
+    const data = await fetchAPI("/opportunities/model-comparison");
+    renderModelComparison(data);
+  } catch (e) {
+    body.innerHTML = `<div style="text-align:center;padding:40px;color:var(--red);">Gagal memuat: ${e.message}</div>`;
+  }
+}
+
+function closeModelComparison() {
+  const modal = document.getElementById("model-cmp-modal");
+  modal.classList.remove("show");
+  document.body.style.overflow = "";
+}
+
+function renderModelComparison(data) {
+  const body = document.getElementById("model-cmp-body");
+  if (!data || !data.length) {
+    body.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-muted);">Belum ada data perbandingan model</div>';
+    return;
+  }
+  
+  let html = `
+    <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+      <thead>
+        <tr style="border-bottom:1px solid var(--border);">
+          <th style="padding:10px;text-align:left;">Model/Strategy</th>
+          <th style="padding:10px;text-align:right;">Jumlah Sinyal</th>
+          <th style="padding:10px;text-align:right;">Avg Prob</th>
+          <th style="padding:10px;text-align:right;">Avg R:R</th>
+          <th style="padding:10px;text-align:right;">Win Rate</th>
+          <th style="padding:10px;text-align:left;">Horizons</th>
+        </tr>
+      </thead>
+      <tbody>
+  `;
+  
+  data.forEach((m, i) => {
+    const wr = m.win_rate != null ? pct(m.win_rate) : "—";
+    html += `
+      <tr style="${i % 2 === 0 ? '' : 'background:var(--bg-emphasis);'}">
+        <td style="padding:10px;font-weight:600;">${m.model}</td>
+        <td style="padding:10px;text-align:right;">${m.count}</td>
+        <td style="padding:10px;text-align:right;">${m.avg_prob != null ? pct(m.avg_prob) : '—'}</td>
+        <td style="padding:10px;text-align:right;">${fmt(m.avg_rr, 2)}</td>
+        <td style="padding:10px;text-align:right;">${wr}</td>
+        <td style="padding:10px;">${(m.horizons || []).join(", ") || "—"}</td>
+      </tr>
+    `;
+  });
+  
+  html += '</tbody></table>';
+  body.innerHTML = html;
+}
+
+/* ================= INIT ================= */
+async function loadAll() {
+  try {
+    const [status, opps] = await Promise.all([
+      fetchAPI("/status"),
+      fetchAPI("/opportunities?limit=200"),
+    ]);
+    renderSummary(status);
+    renderKillBanner(status);
+    updateRTStatus(status);
+    currentOpps = opps;
+    applyFilters();
+    initChart();
+    loadChart();
+    loadTicker();
+  } catch (e) {
+    showToast("Gagal memuat data: " + e.message);
+  }
+}
+
+function renderSummary(status) {
+  document.getElementById("n-coins").textContent = status.universe ? status.universe.length : "—";
+  const active = status.opportunities_count || 0;
+  document.getElementById("n-active").textContent = active;
+  document.getElementById("n-total").textContent = active + " sinyal aktif";
+  document.getElementById("last-update").textContent = status.last_scan_ms ? timeStr(status.last_scan_ms) : "—";
+  document.getElementById("feed-age").textContent = status.feed_age_sec != null ? "feed " + status.feed_age_sec.toFixed(1) + "s" : "feed —";
+}
+
+function renderKillBanner(status) {
+  const b = document.getElementById("kill-banner");
+  if (status.kill_switch) { b.classList.add("show"); document.getElementById("kill-reason").textContent = status.kill_reason || "unknown"; }
+  else b.classList.remove("show");
+}
+
+/* ================= STARTUP ================= */
+document.addEventListener("keydown", (e) => { 
+  if (e.key === "Escape") { 
+    closeModal(); 
+    closeModelComparison(); 
+  }
+});
+setupHorizonFilter();
+setupFilters();
+loadAll();
+initSSE();
+setInterval(loadOpportunities, 30000);
+setInterval(loadTicker, 60000);
+</script>
+</body>
+</html>

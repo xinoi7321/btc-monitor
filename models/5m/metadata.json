@@ -1,0 +1,140 @@
+{
+  "horizon": "5m",
+  "feature_names": [
+    "ret_1",
+    "ret_2",
+    "ret_3",
+    "ret_5",
+    "ret_8",
+    "ret_13",
+    "ret_21",
+    "mom_sma_8_21",
+    "mom_sma_13_34",
+    "mom_sma_21_55",
+    "vol_5",
+    "vol_13",
+    "vol_21",
+    "vol_34",
+    "vol_rel_5",
+    "vol_rel_13",
+    "vol_rel_21",
+    "pos_13",
+    "pos_21",
+    "pos_34",
+    "rsi_7",
+    "rsi_14",
+    "rsi_21",
+    "atr_norm_7",
+    "atr_norm_14",
+    "atr_norm_21",
+    "vol_regime_50",
+    "vol_regime_100",
+    "vol_regime_200",
+    "body_ratio",
+    "signed_body",
+    "upper_shadow",
+    "lower_shadow",
+    "ob_imbalance",
+    "bid_ask_spread_bps",
+    "funding_rate",
+    "funding_rate_ma",
+    "oi_change_pct",
+    "taker_buy_ratio"
+  ],
+  "target_config": {
+    "fee_bps": 2.0,
+    "slippage_bps": 1.0,
+    "sl_multiplier": 1.5,
+    "horizon_candles": {
+      "5m": 12,
+      "15m": 16,
+      "1h": 12,
+      "4h": 12
+    },
+    "target_type": "three_class"
+  },
+  "model_config": {
+    "model_type": "lightgbm",
+    "lgb_params": {
+      "objective": "binary",
+      "metric": "binary_logloss",
+      "boosting_type": "gbdt",
+      "num_leaves": 31,
+      "learning_rate": 0.05,
+      "feature_fraction": 0.8,
+      "bagging_fraction": 0.8,
+      "bagging_freq": 5,
+      "min_data_in_leaf": 50,
+      "verbose": -1,
+      "n_estimators": 500,
+      "early_stopping_rounds": 50,
+      "seed": 42,
+      "deterministic": true,
+      "force_col_wise": true
+    },
+    "lr_params": {
+      "C": 1.0,
+      "penalty": "l2",
+      "solver": "lbfgs",
+      "max_iter": 1000,
+      "random_state": 42,
+      "class_weight": "balanced"
+    }
+  },
+  "metadata": {
+    "symbol": "BTCUSDT",
+    "trained_at": 1791344529.491785,
+    "train_samples": 972,
+    "val_samples": 208,
+    "test_samples": 209,
+    "calibration_method": "platt",
+    "calibration_long": {
+      "calibrator_type": "platt",
+      "params": {
+        "type": "platt",
+        "A": 0.9220050259002656,
+        "B": 0.14917687923863
+      },
+      "n_samples": 208,
+      "log_loss_before": 0.6688975359850793,
+      "log_loss_after": 0.7599727307829572,
+      "brier_before": 0.23902368993853734,
+      "brier_after": 0.2826857193053973
+    },
+    "calibration_short": {
+      "calibrator_type": "platt",
+      "params": {
+        "type": "platt",
+        "A": 0.9008639472771208,
+        "B": 0.5376459621568618
+      },
+      "n_samples": 208,
+      "log_loss_before": 0.5286585578779757,
+      "log_loss_after": 0.9244627664910825,
+      "brier_before": 0.17121997766949698,
+      "brier_after": 0.3600965552430502
+    },
+    "test_metrics": {
+      "LONG": {
+        "log_loss_raw": 0.6196122262789663,
+        "log_loss_calibrated": 0.8194603697465471,
+        "brier_raw": 0.21392614995910444,
+        "brier_calibrated": 0.3118115344924829,
+        "roc_auc_raw": 0.5019209039548023,
+        "roc_auc_calibrated": 0.5019209039548023,
+        "n_test": 209,
+        "pos_rate_test": 0.2822966507177033
+      },
+      "SHORT": {
+        "log_loss_raw": 0.7613596844314592,
+        "log_loss_calibrated": 0.82165814292117,
+        "brier_raw": 0.27382171569052943,
+        "brier_calibrated": 0.3097502230716159,
+        "roc_auc_raw": 0.5422797541441609,
+        "roc_auc_calibrated": 0.5422797541441609,
+        "n_test": 209,
+        "pos_rate_test": 0.4354066985645933
+      }
+    }
+  }
+}

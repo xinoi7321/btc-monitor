@@ -1,0 +1,126 @@
+--- up/btc-monitor/app/models.py	2026-10-06 02:13:34.000000000 +0000
++++ proj/app/models.py	2026-10-06 05:11:28.082725683 +0000
+@@ -2,6 +2,8 @@
+ 
+ import time
+ import uuid
++from collections.abc import Callable, Iterator
++from contextlib import contextmanager
+ from dataclasses import asdict, dataclass, field
+ 
+ INTERVAL_MS: dict[str, int] = {
+@@ -16,8 +18,26 @@
+ }
+ 
+ 
++_clock_override: Callable[[], int] | None = None
++
++
+ def now_ms() -> int:
+-    return int(time.time() * 1000)
++    """Waktu sekarang (ms). Default jam dinding; backtest menggantinya lewat `simulated_clock`."""
++    clock = _clock_override
++    return clock() if clock is not None else int(time.time() * 1000)
++
++
++@contextmanager
++def simulated_clock(clock: Callable[[], int]) -> Iterator[None]:
++    """HANYA untuk backtest: semua pemanggil now_ms() memakai `clock` selama blok ini,
++    sehingga cooldown, TTL sinyal, dan pergantian hari mengikuti waktu candle, bukan waktu dinding."""
++    global _clock_override
++    prev = _clock_override
++    _clock_override = clock
++    try:
++        yield
++    finally:
++        _clock_override = prev
+ 
+ 
+ @dataclass(slots=True)
+--- up/btc-monitor/app/orders/manager.py	2026-10-06 02:14:52.000000000 +0000
++++ proj/app/orders/manager.py	2026-10-06 05:11:28.083487189 +0000
+@@ -35,7 +35,7 @@
+ 
+     @staticmethod
+     def _today() -> str:
+-        return datetime.now(timezone.utc).strftime("%Y-%m-%d")
++        return datetime.fromtimestamp(now_ms() / 1000, timezone.utc).strftime("%Y-%m-%d")
+ 
+     def _roll_day(self) -> None:
+         if self._today() != self._day:
+--- up/btc-monitor/app/engine.py	2026-10-06 11:29:52.000000000 +0000
++++ proj/app/engine.py	2026-10-06 05:11:28.084725408 +0000
+@@ -6,6 +6,7 @@
+ from dataclasses import replace
+ from .aggregation.candle_aggregator import CandleAggregator
+ from .config import Settings
++from .execution.base import ExecutionVenue
+ from .execution.router import build_venue
+ from .ingestion.binance_rest import BinanceRest
+ from .ingestion.binance_ws import TradeStream
+@@ -24,12 +25,13 @@
+     -> order manager -> venue."""
+ 
+     def __init__(self, s: Settings, rest: BinanceRest | None = None,
+-                 store: SqliteStore | None = None) -> None:
++                 store: SqliteStore | None = None,
++                 venue: ExecutionVenue | None = None) -> None:
+         self.s = s
+         self.state = AppState()
+         self.store = store or SqliteStore(s.db_path)
+         self.rest = rest or BinanceRest(s.rest_base)
+-        self.venue = build_venue(s)
++        self.venue = venue if venue is not None else build_venue(s)
+         self.manager = OrderManager(self.venue, self.store, RiskConfig.from_settings(s),
+                                     self.state, s.feed_stale_sec)
+         self.patterns = PatternEngine(min_confidence=s.min_confidence, ttl_sec=s.signal_ttl_sec)
+--- up/btc-monitor/app/storage/sqlite_store.py	2026-10-06 02:14:02.000000000 +0000
++++ proj/app/storage/sqlite_store.py	2026-10-06 05:11:28.085014771 +0000
+@@ -84,6 +84,31 @@
+             for r in rows
+         ]
+ 
++    def get_candles_range(self, symbol: str, interval: str, start_ms: int | None = None,
++                          end_ms: int | None = None) -> list[Candle]:
++        """Candle dengan start_ms <= open_time < end_ms (None = tanpa batas), urut naik."""
++        q = "SELECT * FROM candles WHERE symbol=? AND interval=?"
++        args: list = [symbol, interval]
++        if start_ms is not None:
++            q += " AND open_time>=?"; args.append(start_ms)
++        if end_ms is not None:
++            q += " AND open_time<?"; args.append(end_ms)
++        with self._lock:
++            rows = self._conn.execute(q + " ORDER BY open_time ASC", args).fetchall()
++        return [
++            Candle(r["symbol"], r["interval"], r["open_time"], r["open"], r["high"], r["low"],
++                   r["close"], r["volume"], r["close_time"], r["trades"], r["source"])
++            for r in rows
++        ]
++
++    def candle_span(self, symbol: str, interval: str) -> tuple[int, int | None, int | None]:
++        """(jumlah, open_time pertama, open_time terakhir) untuk satu simbol/interval."""
++        with self._lock:
++            r = self._conn.execute(
++                "SELECT COUNT(*) n, MIN(open_time) a, MAX(open_time) b FROM candles "
++                "WHERE symbol=? AND interval=?", (symbol, interval)).fetchone()
++        return r["n"], r["a"], r["b"]
++
+     # ---- signals ----
+     def save_signal(self, s: Signal) -> None:
+         with self._lock:
+--- up/btc-monitor/app/backtest.py	2026-10-06 11:19:28.000000000 +0000
++++ proj/app/backtest.py	2026-10-06 05:11:28.085281387 +0000
+@@ -2,8 +2,12 @@
+ Bukan live engine; pakai sama logic sizing/risk/pattern/paper-fill, tapi
+ dikendurikan per candle (bukan per trade tick).
+ 
++PERINGATAN (legacy): backtester ini mengambil data dari REST, menonaktifkan cooldown dan batas rugi
++harian, mengisi di harga close candle, dan tidak memisahkan periode pengembangan/uji. Hasilnya
++tidak bisa dijadikan bukti edge. Gunakan `python -m app.backtesting` (lihat README).
++
+ Pakai:
+-    python -m app.backtrack --symbol BTCUSDT --interval 1m --days 30
++    python -m app.backtest --symbol BTCUSDT --interval 1m --days 30
+ """
+ from __future__ import annotations
+ 

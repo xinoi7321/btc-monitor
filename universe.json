@@ -1,0 +1,11 @@
+[
+  {"symbol": "ETHUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "SOLUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "BNBUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "XRPUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "DOGEUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "ADAUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "AVAXUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "LINKUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]},
+  {"symbol": "MATICUSDT", "enabled": true, "intervals": ["5m", "15m", "1h", "4h"]}
+]

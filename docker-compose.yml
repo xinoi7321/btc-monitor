@@ -1,0 +1,15 @@
+services:
+  btc-monitor:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      HOST: 0.0.0.0          # di dalam container; akses luar dibatasi oleh mapping port di bawah
+      DB_PATH: /app/data/btc.db
+    ports:
+      - "127.0.0.1:8000:8000"   # hanya localhost server. Akses dari laptop: SSH tunnel / Tailscale
+    volumes:
+      - ./data:/app/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
